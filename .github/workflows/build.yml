@@ -579,15 +579,15 @@ jobs:
           done
 
       - name: Re-clean Dirty Tree after Custom Injections
-     shell: bash
-     working-directory: ${{ github.workspace }}/kernel/common
-     run: |
-       set -euo pipefail
-       git add -A
-       if ! git diff --cached --quiet; then
-         git commit --amend --no-edit
-         echo "[+] kernel/common re-limpiado tras inyecciones custom (sin sufijo + ni -dirty)."
-       fi
+        shell: bash
+        working-directory: ${{ github.workspace }}/kernel/common
+        run: |
+          set -euo pipefail
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit --amend --no-edit
+            echo "[+] kernel/common re-limpiado tras inyecciones custom."
+          fi
 
       - name: Build Normal Kernel
         env:
