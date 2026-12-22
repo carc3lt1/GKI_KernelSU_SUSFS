@@ -62,7 +62,7 @@ on:
       brand_name:
         required: false
         type: string
-        default: Wild
+        default: ""
       keep_kmi:
         required: false
         type: boolean
@@ -583,7 +583,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - << 'PYEOF'
-          import pathlib, re
+          import os, pathlib, re
           stub = (
               "#ifndef CONFIG_KSU_SUSFS_ENABLE_LOG\n"
               "#ifndef SUSFS_LOGI_RL\n"
@@ -605,6 +605,28 @@ jobs:
                   txt = txt[:m.start()] + stub + txt[m.start():]
                   path.write_text(txt, encoding="utf-8")
                   print(f"[+] Stub SUSFS_LOG*_RL inyectado en {path}")
+          
+          ksu_silent = (
+              "\n/* CARC3LT: silence KernelSU dmesg logs */\n"
+              "#include <linux/printk.h>\n"
+              "#undef pr_info\n"
+              "#define pr_info(fmt, ...) no_printk(fmt, ##__VA_ARGS__)\n"
+              "#undef pr_info_ratelimited\n"
+              "#define pr_info_ratelimited(fmt, ...) no_printk(fmt, ##__VA_ARGS__)\n"
+              "#undef pr_notice\n"
+              "#define pr_notice(fmt, ...) no_printk(fmt, ##__VA_ARGS__)\n"
+              "#undef pr_warn\n"
+              "#define pr_warn(fmt, ...) no_printk(fmt, ##__VA_ARGS__)\n"
+          )
+          ksu_root = pathlib.Path(os.path.realpath("drivers/kernelsu"))
+          if ksu_root.is_dir():
+              for hdr in ksu_root.rglob("*.h"):
+                  txt = hdr.read_text(encoding="utf-8", errors="ignore")
+                  if "KernelSU: " not in txt or "CARC3LT: silence KernelSU" in txt:
+                      continue
+                  txt = txt.replace('"KernelSU: "', '""') + ksu_silent
+                  hdr.write_text(txt, encoding="utf-8")
+                  print(f"[+] Logs de KernelSU silenciados en {hdr}")
           PYEOF
           git add -A
           if ! git diff --cached --quiet; then
