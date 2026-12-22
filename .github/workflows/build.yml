@@ -457,7 +457,6 @@ jobs:
        # Stealth & Anti-Detection (Kernel Level)
        # CONFIG_LOCALVERSION_AUTO is not set
        CONFIG_SECURITY_DMESG_RESTRICT=y
-       # CONFIG_KSU_SUSFS_ENABLE_LOG is not set
 
        # WiFi USB externo omitido: CFG80211/RFKILL son =m en system_dlkm (GKI 6.6)
 
@@ -492,6 +491,11 @@ jobs:
        CONFIG_NTFS3_FS=y
        CONFIG_ISO9660_FS=y
        EOF
+
+       # Apagar logs de SUSFS en dmesg solo cuando SUSFS está activo
+       if [[ "$FEATURE_SET" == *SUSFS* || "$FEATURE_SET" == "All" ]]; then
+         echo "# CONFIG_KSU_SUSFS_ENABLE_LOG is not set" >> "$FRAGMENT"
+       fi
 
        # SYSVIPC y POSIX_MQUEUE rompen ABI sin los parches KABI de DroidSpaces (DS)
        if [[ "$TARGET_VERSION" != "android17-6.18" ]] && [[ "$FEATURE_SET" == *DS* || "$FEATURE_SET" == "All" ]]; then
@@ -573,6 +577,17 @@ jobs:
             sed -i 's/exit 1/exit 0/g' "$target_file"
             sed -i 's/sys.exit(1)/sys.exit(0)/g' "$target_file"
           done
+
+      - name: Re-clean Dirty Tree after Custom Injections
+     shell: bash
+     working-directory: ${{ github.workspace }}/kernel/common
+     run: |
+       set -euo pipefail
+       git add -A
+       if ! git diff --cached --quiet; then
+         git commit --amend --no-edit
+         echo "[+] kernel/common re-limpiado tras inyecciones custom (sin sufijo + ni -dirty)."
+       fi
 
       - name: Build Normal Kernel
         env:
