@@ -445,52 +445,64 @@ jobs:
           compression-level: 9
 
       - name: Inject Custom NetHunter & SUSFS Config Fragment
-        shell: bash
-        run: |
-          FRAGMENT="${{ github.workspace }}/kernel/common/wild_defconfig.fragment"
-          cat << 'EOF' >> "$FRAGMENT"
+     shell: bash
+     env:
+       FEATURE_SET: ${{ inputs.feature_set }}
+       TARGET_VERSION: ${{ inputs.version }}
+     run: |
+       set -euo pipefail
+       FRAGMENT="${GITHUB_WORKSPACE}/kernel/common/wild_defconfig.fragment"
+       cat << 'EOF' >> "$FRAGMENT"
 
-          # Stealth & Anti-Detection (Kernel Level)
-          # CONFIG_LOCALVERSION_AUTO is not set
-          CONFIG_SECURITY_DMESG_RESTRICT=y
+       # Stealth & Anti-Detection (Kernel Level)
+       # CONFIG_LOCALVERSION_AUTO is not set
+       CONFIG_SECURITY_DMESG_RESTRICT=y
+       # CONFIG_KSU_SUSFS_ENABLE_LOG is not set
 
-          # WiFi USB externo omitido: CFG80211/RFKILL son =m en system_dlkm (GKI 6.6)
+       # WiFi USB externo omitido: CFG80211/RFKILL son =m en system_dlkm (GKI 6.6)
 
-          # Advanced Networking, BBR & TPROXY (VPN/Xray)
-          CONFIG_TCP_CONG_BBR=y
-          CONFIG_NET_SCH_FQ=y
-          CONFIG_NETFILTER_XT_TARGET_TPROXY=y
-          CONFIG_NETFILTER_XT_MATCH_SOCKET=y
-          CONFIG_TUN=y
-          CONFIG_VETH=y
-          CONFIG_NETFILTER_XT_MATCH_MAC=y
-          CONFIG_NETFILTER_XT_MATCH_MULTIPORT=y
-          CONFIG_DUMMY=y
+       # Advanced Networking, BBR & TPROXY (VPN/Xray)
+       CONFIG_TCP_CONG_BBR=y
+       CONFIG_NET_SCH_FQ=y
+       CONFIG_NETFILTER_XT_TARGET_TPROXY=y
+       CONFIG_NETFILTER_XT_MATCH_SOCKET=y
+       CONFIG_TUN=y
+       CONFIG_VETH=y
+       CONFIG_NETFILTER_XT_MATCH_MAC=y
+       CONFIG_NETFILTER_XT_MATCH_MULTIPORT=y
+       CONFIG_DUMMY=y
 
-          # NetHunter: System V IPC, Namespaces & Chroot/Containers
-          CONFIG_SYSVIPC=y
-          CONFIG_SYSVIPC_SYSCTL=y
-          CONFIG_POSIX_MQUEUE=y
-          CONFIG_BINFMT_MISC=y
-          CONFIG_USER_NS=y
-          CONFIG_PID_NS=y
-          CONFIG_NET_NS=y
-          CONFIG_IPC_NS=y
+       # NetHunter: Namespaces & Chroot/Containers
+       CONFIG_BINFMT_MISC=y
+       CONFIG_USER_NS=y
+       CONFIG_PID_NS=y
+       CONFIG_NET_NS=y
+       CONFIG_IPC_NS=y
 
-          # NetHunter: USB Gadget & BadUSB (HID Attacks)
-          CONFIG_USB_GADGET=y
-          CONFIG_USB_CONFIGFS=y
-          CONFIG_USB_CONFIGFS_F_FS=y
-          CONFIG_USB_CONFIGFS_F_HID=y
-          CONFIG_USB_CONFIGFS_MASS_STORAGE=y
-          CONFIG_USB_ETH=y
-          CONFIG_USB_ETH_RNDIS=y
+       # NetHunter: USB Gadget & BadUSB (HID Attacks + NCM moderno)
+       CONFIG_USB_GADGET=y
+       CONFIG_USB_CONFIGFS=y
+       CONFIG_USB_CONFIGFS_F_FS=y
+       CONFIG_USB_CONFIGFS_F_HID=y
+       CONFIG_USB_CONFIGFS_MASS_STORAGE=y
+       CONFIG_USB_CONFIGFS_NCM=y
 
-          # NetHunter: OTG Filesystems
-          # (USB_ACM, USB_SERIAL y FTDI_SIO ya son módulos GKI =m obligatorios en 6.6)
-          CONFIG_NTFS3_FS=y
-          CONFIG_ISO9660_FS=y
-          EOF
+       # NetHunter: OTG Filesystems
+       # (USB_ACM, USB_SERIAL y FTDI_SIO ya son módulos GKI =m obligatorios en 6.6)
+       CONFIG_NTFS3_FS=y
+       CONFIG_ISO9660_FS=y
+       EOF
+
+       # SYSVIPC y POSIX_MQUEUE rompen ABI sin los parches KABI de DroidSpaces (DS)
+       if [[ "$TARGET_VERSION" != "android17-6.18" ]] && [[ "$FEATURE_SET" == *DS* || "$FEATURE_SET" == "All" ]]; then
+         printf '%s
+' \
+           "CONFIG_SYSVIPC=y" \
+           "CONFIG_SYSVIPC_SYSCTL=y" \
+           "CONFIG_POSIX_MQUEUE=y" >> "$FRAGMENT"
+       else
+         echo "[*] Omitiendo SYSVIPC/POSIX_MQUEUE para preservar ABI GKI (requiere DS y kernel != 6.18)"
+       fi
 
           python3 - "$FRAGMENT" << 'PYEOF'
           import re, sys
