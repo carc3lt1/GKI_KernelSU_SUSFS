@@ -516,7 +516,7 @@ jobs:
           PYEOF
 
       - name: Apply Kernel Bypass Hack
-        if: ${{ inputs.allow_version_mismatch == 'true' }}
+        if: inputs.allow_version_mismatch
         uses: ./.github/actions/bypass-kernel
         with:
           version: ${{ inputs.version }}
@@ -588,7 +588,7 @@ jobs:
       - name: Subir lime.ko como Artifact independiente
         uses: actions/upload-artifact@v7
         with:
-          name: LiME-Module
+          name: ${{ steps.extract.outputs.file_name }}-LiME
           path: ${{ github.workspace }}/lime.ko
 
       - name: ABI gate
