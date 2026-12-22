@@ -582,6 +582,30 @@ jobs:
         working-directory: ${{ github.workspace }}/kernel/common
         run: |
           set -euo pipefail
+          python3 - << 'PYEOF'
+          import pathlib, re
+          stub = (
+              "#ifndef CONFIG_KSU_SUSFS_ENABLE_LOG\n"
+              "#ifndef SUSFS_LOGI_RL\n"
+              "#define SUSFS_LOGI_RL(fmt, ...) do {} while (0)\n"
+              "#endif\n"
+              "#ifndef SUSFS_LOGE_RL\n"
+              "#define SUSFS_LOGE_RL(fmt, ...) do {} while (0)\n"
+              "#endif\n"
+              "#endif\n"
+          )
+          for path in pathlib.Path("fs").rglob("*.c"):
+              txt = path.read_text(encoding="utf-8", errors="ignore")
+              if "SUSFS_LOGI_RL(" not in txt and "SUSFS_LOGE_RL(" not in txt:
+                  continue
+              if "#ifndef SUSFS_LOGI_RL" in txt:
+                  continue
+              m = re.search(r"^[ \t]*(?!#).*SUSFS_LOG[IE]_RL\(", txt, re.M)
+              if m:
+                  txt = txt[:m.start()] + stub + txt[m.start():]
+                  path.write_text(txt, encoding="utf-8")
+                  print(f"[+] Stub SUSFS_LOG*_RL inyectado en {path}")
+          PYEOF
           git add -A
           if ! git diff --cached --quiet; then
             git commit --amend --no-edit
