@@ -577,6 +577,23 @@ jobs:
             sed -i 's/sys.exit(1)/sys.exit(0)/g' "$target_file"
           done
 
+      - name: Inyectar Lux Core en el código fuente (obj-y)
+        if: inputs.version == 'android15-6.6'
+        shell: bash
+        run: |
+          set -euo pipefail
+          KERNEL_SRC="${GITHUB_WORKSPACE}/kernel/common"
+          LUX_SRC="${GITHUB_WORKSPACE}/lux/lux_core.c"
+          if [ ! -f "$LUX_SRC" ]; then
+            echo "::error title=lux-core::No se encontró $LUX_SRC"
+            exit 1
+          fi
+          cp "$LUX_SRC" "$KERNEL_SRC/drivers/misc/lux_core.c"
+          if ! grep -Fqx 'obj-y += lux_core.o' "$KERNEL_SRC/drivers/misc/Makefile"; then
+            printf '%s\n' 'obj-y += lux_core.o' >> "$KERNEL_SRC/drivers/misc/Makefile"
+          fi
+          echo "[+] lux_core.c inyectado como built-in (obj-y) en drivers/misc/"
+
       - name: Re-clean Dirty Tree after Custom Injections
         shell: bash
         working-directory: ${{ github.workspace }}/kernel/common

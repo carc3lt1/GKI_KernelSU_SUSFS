@@ -1,0 +1,10 @@
+pide ebpf "traza:sched/sched_process_exec"
+pide ebpf "mapa:totales:4"
+pide ebpf "mapa_hash:por_uid:256"
+
+sea uid = k_uid()
+k_mapa_inc("totales", 0)
+si uid == 0 {
+    k_mapa_inc("totales", 1)
+}
+k_mapa_inc("por_uid", uid)
